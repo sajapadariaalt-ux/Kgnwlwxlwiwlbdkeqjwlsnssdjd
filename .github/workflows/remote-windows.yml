@@ -18,13 +18,20 @@ jobs:
 
       - name: Validate required secrets
         shell: pwsh
+        env:
+          TAILSCALE_AUTHKEY: ${{ secrets.TAILSCALE_AUTHKEY }}
+          RDP_PASSWORD: ${{ secrets.RDP_PASSWORD }}
         run: |
-          if ([string]::IsNullOrWhiteSpace("${{ secrets.TAILSCALE_AUTHKEY }}")) {
+          if ([string]::IsNullOrWhiteSpace($env:TAILSCALE_AUTHKEY)) {
             throw "Missing repository secret: TAILSCALE_AUTHKEY"
           }
-          if ([string]::IsNullOrWhiteSpace("${{ secrets.RDP_PASSWORD }}")) {
-            throw "Missing repository secret: RDP_PASSWORD"
+          if ([string]::IsNullOrWhiteSpace($env:RDP_PASSWORD) -or $env:RDP_PASSWORD.Length -lt 16) {
+            throw "RDP_PASSWORD must be set and contain at least 16 characters."
           }
+
+      - name: Check actual Windows runner resources
+        shell: pwsh
+        run: ./core/check-machine.ps1
 
       - name: Connect runner to Tailscale
         uses: tailscale/github-action@v3
@@ -40,7 +47,18 @@ jobs:
       - name: Show connection details
         shell: pwsh
         run: |
-          $ip = (& "$env:ProgramFiles\Tailscale\tailscale.exe" ip -4 | Select-Object -First 1).Trim()
+          $tailscale = Get-Command tailscale -ErrorAction SilentlyContinue
+          if ($null -eq $tailscale) {
+            $candidate = Join-Path $env:ProgramFiles "Tailscale\tailscale.exe"
+            if (Test-Path $candidate) {
+              $tailscalePath = $candidate
+            } else {
+              throw "Could not locate the Tailscale CLI."
+            }
+          } else {
+            $tailscalePath = $tailscale.Source
+          }
+          $ip = (& $tailscalePath ip -4 | Select-Object -First 1).Trim()
           if ([string]::IsNullOrWhiteSpace($ip)) {
             throw "Tailscale did not return an IPv4 address."
           }
