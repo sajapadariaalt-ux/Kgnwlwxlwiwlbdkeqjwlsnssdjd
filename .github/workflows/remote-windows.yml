@@ -1,0 +1,58 @@
+name: Remote Windows Session
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  remote-windows:
+    name: Start temporary Windows session
+    runs-on: windows-2025
+    timeout-minutes: 350
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.TAILSCALE_AUTHKEY }}")) {
+            throw "Missing repository secret: TAILSCALE_AUTHKEY"
+          }
+          if ([string]::IsNullOrWhiteSpace("${{ secrets.RDP_PASSWORD }}")) {
+            throw "Missing repository secret: RDP_PASSWORD"
+          }
+
+      - name: Connect runner to Tailscale
+        uses: tailscale/github-action@v3
+        with:
+          authkey: ${{ secrets.TAILSCALE_AUTHKEY }}
+
+      - name: Configure Windows RDP
+        shell: pwsh
+        env:
+          RDP_PASSWORD: ${{ secrets.RDP_PASSWORD }}
+        run: ./core/windows-rdp.ps1
+
+      - name: Show connection details
+        shell: pwsh
+        run: |
+          $ip = (& "$env:ProgramFiles\Tailscale\tailscale.exe" ip -4 | Select-Object -First 1).Trim()
+          if ([string]::IsNullOrWhiteSpace($ip)) {
+            throw "Tailscale did not return an IPv4 address."
+          }
+          Write-Host "Tailscale IPv4: $ip"
+          Write-Host "RDP username: cloudrdp"
+          Write-Host "Connect from Windows App using the Tailscale IP above."
+          Write-Host "The RDP password is stored only in the RDP_PASSWORD repository secret."
+
+      - name: Keep session alive until cancelled or timeout
+        shell: pwsh
+        run: |
+          Write-Host "Remote Windows session is active. Cancel this workflow to stop it."
+          while ($true) {
+            Start-Sleep -Seconds 60
+          }
