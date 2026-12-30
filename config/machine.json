@@ -1,0 +1,20 @@
+{
+  "runner": {
+    "label": "windows-2025",
+    "expectedPublicStandardProfile": {
+      "vcpus": 4,
+      "memoryGb": 16
+    }
+  },
+  "remoteDesktop": {
+    "username": "cloudrdp",
+    "network": "tailscale-only",
+    "networkLevelAuthentication": true,
+    "publicPort3389": false
+  },
+  "session": {
+    "manualStart": true,
+    "timeoutMinutes": 350,
+    "persistentDisk": false
+  }
+}
